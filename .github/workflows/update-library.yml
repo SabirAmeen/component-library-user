@@ -21,12 +21,12 @@ jobs:
       - name: Setup Node.js
         uses: actions/checkout@v4
         with:
-          node-version: '20'
+          node-version: "20"
 
       - name: Configure NPM for GitHub Packages
         run: |
           echo "@sabirameen:registry=https://npm.pkg.github.com" >> .npmrc
-          echo "//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}" >> .npmrc
+          echo "//npm.pkg.github.com/:_authToken=${{ secrets.GH_PACKAGES_TOKEN }}" >> .npmrc
 
       - name: Update Library
         id: update
@@ -34,14 +34,14 @@ jobs:
           # Get current version
           OLD_VERSION=$(node -p "require('./package.json').dependencies['@sabirameen/component-library']")
           echo "Old version: $OLD_VERSION"
-          
+
           # Install latest
           npm install @sabirameen/component-library@latest
-          
+
           # Get new version
           NEW_VERSION=$(node -p "require('./package.json').dependencies['@sabirameen/component-library']")
           echo "New version: $NEW_VERSION"
-          
+
           if [ "$OLD_VERSION" == "$NEW_VERSION" ]; then
             echo "No update found."
             echo "updated=false" >> $GITHUB_OUTPUT
@@ -54,23 +54,23 @@ jobs:
       - name: Create Pull Request
         if: steps.update.outputs.updated == 'true'
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
           NEW_VERSION: ${{ steps.update.outputs.new_version }}
         run: |
           BRANCH_NAME="update/component-library-${NEW_VERSION}"
-          
+
           # Git configuration
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          
+
           # Create branch and commit
           git checkout -b "$BRANCH_NAME"
           git add package.json package-lock.json
           git commit -m "chore: update @sabirameen/component-library to ${NEW_VERSION}"
-          
+
           # Push
           git push origin "$BRANCH_NAME" --force
-          
+
           # Create PR using GitHub CLI
           gh pr create \
             --title "chore: update @sabirameen/component-library to ${NEW_VERSION}" \
