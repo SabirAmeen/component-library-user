@@ -57,7 +57,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
           NEW_VERSION: ${{ steps.update.outputs.new_version }}
         run: |
-          BRANCH_NAME="update/component-library-${NEW_VERSION}"
+          CLEAN_VERSION=$(echo "$NEW_VERSION" | tr -d '^~')
+          BRANCH_NAME="update/component-library-${CLEAN_VERSION}"
 
           # Git configuration
           git config user.name "github-actions[bot]"
