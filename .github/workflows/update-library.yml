@@ -1,0 +1,79 @@
+name: Update Component Library
+
+on:
+  repository_dispatch:
+    types: [library_published]
+  workflow_dispatch:
+
+jobs:
+  update-dependency:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: master
+
+      - name: Setup Node.js
+        uses: actions/checkout@v4
+        with:
+          node-version: '20'
+
+      - name: Configure NPM for GitHub Packages
+        run: |
+          echo "@sabirameen:registry=https://npm.pkg.github.com" >> .npmrc
+          echo "//npm.pkg.github.com/:_authToken=${{ secrets.GITHUB_TOKEN }}" >> .npmrc
+
+      - name: Update Library
+        id: update
+        run: |
+          # Get current version
+          OLD_VERSION=$(node -p "require('./package.json').dependencies['@sabirameen/component-library']")
+          echo "Old version: $OLD_VERSION"
+          
+          # Install latest
+          npm install @sabirameen/component-library@latest
+          
+          # Get new version
+          NEW_VERSION=$(node -p "require('./package.json').dependencies['@sabirameen/component-library']")
+          echo "New version: $NEW_VERSION"
+          
+          if [ "$OLD_VERSION" == "$NEW_VERSION" ]; then
+            echo "No update found."
+            echo "updated=false" >> $GITHUB_OUTPUT
+          else
+            echo "Update found: $NEW_VERSION"
+            echo "updated=true" >> $GITHUB_OUTPUT
+            echo "new_version=$NEW_VERSION" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Create Pull Request
+        if: steps.update.outputs.updated == 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEW_VERSION: ${{ steps.update.outputs.new_version }}
+        run: |
+          BRANCH_NAME="update/component-library-${NEW_VERSION}"
+          
+          # Git configuration
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          
+          # Create branch and commit
+          git checkout -b "$BRANCH_NAME"
+          git add package.json package-lock.json
+          git commit -m "chore: update @sabirameen/component-library to ${NEW_VERSION}"
+          
+          # Push
+          git push origin "$BRANCH_NAME" --force
+          
+          # Create PR using GitHub CLI
+          gh pr create \
+            --title "chore: update @sabirameen/component-library to ${NEW_VERSION}" \
+            --body "This is an automated PR to update @sabirameen/component-library to version ${NEW_VERSION}." \
+            --base master \
+            --head "$BRANCH_NAME"
